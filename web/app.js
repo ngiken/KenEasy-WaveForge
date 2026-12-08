@@ -118,22 +118,60 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 3200);
   }
 
-  // 5. Set Initial Setup
-  function applyRatio(ratioId) {
-    const config = CONFIG.ASPECT_RATIOS[ratioId] || CONFIG.ASPECT_RATIOS['9:16'];
-    renderer.setDimensions(config.width, config.height, ratioId);
+  // 5. Set Initial Setup & Preference Persistence
+  const PREF_PREFIX = CONFIG.APP.STORAGE_PREFIX || 'keneasy_waveforge_';
+  function readStoredPref(key) {
+    try {
+      return window.localStorage.getItem(PREF_PREFIX + key);
+    } catch (_) {
+      return null;
+    }
+  }
+  function writeStoredPref(key, value) {
+    try {
+      window.localStorage.setItem(PREF_PREFIX + key, value);
+    } catch (_) {}
+  }
+
+  function applyRatio(ratioId, persist) {
+    const safeId = CONFIG.ASPECT_RATIOS[ratioId] ? ratioId : '9:16';
+    const config = CONFIG.ASPECT_RATIOS[safeId];
+    renderer.setDimensions(config.width, config.height, safeId);
 
     // Update Preview Container Aspect Ratio
-    previewWrapper.setAttribute('data-ratio', ratioId);
+    previewWrapper.setAttribute('data-ratio', safeId);
     previewWrapper.style.aspectRatio = `${config.width} / ${config.height}`;
 
     // Active pill button state
     document.querySelectorAll('[data-ratio]').forEach((btn) => {
-      btn.classList.toggle('active', btn.getAttribute('data-ratio') === ratioId);
+      btn.classList.toggle('active', btn.getAttribute('data-ratio') === safeId);
     });
+    if (persist) writeStoredPref('ratio', safeId);
   }
 
-  applyRatio('9:16');
+  function applyStyle(styleId, persist) {
+    if (!CONFIG.WAVE_STYLES[styleId]) return;
+    renderer.setStyle(styleId);
+    document.querySelectorAll('[data-style]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-style') === styleId);
+    });
+    if (persist) writeStoredPref('style', styleId);
+  }
+
+  function applyTheme(themeId, persist) {
+    if (!CONFIG.COLOR_THEMES[themeId]) return;
+    renderer.setTheme(themeId);
+    document.querySelectorAll('[data-theme]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-theme') === themeId);
+    });
+    if (persist) writeStoredPref('theme', themeId);
+  }
+
+  applyRatio(readStoredPref('ratio') || '9:16', false);
+  const savedStyle = readStoredPref('style');
+  if (savedStyle && CONFIG.WAVE_STYLES[savedStyle]) applyStyle(savedStyle, false);
+  const savedTheme = readStoredPref('theme');
+  if (savedTheme && CONFIG.COLOR_THEMES[savedTheme]) applyTheme(savedTheme, false);
 
   // 6. Main Canvas Animation Loop with Battery/Background Conservation
   let isPageVisible = true;
@@ -460,7 +498,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-ratio]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const ratioId = btn.getAttribute('data-ratio');
-      applyRatio(ratioId);
+      applyRatio(ratioId, true);
     });
   });
 
@@ -468,10 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-style]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const styleId = btn.getAttribute('data-style');
-      renderer.setStyle(styleId);
-      document.querySelectorAll('[data-style]').forEach((b) => {
-        b.classList.toggle('active', b.getAttribute('data-style') === styleId);
-      });
+      applyStyle(styleId, true);
     });
   });
 
@@ -479,10 +514,7 @@ document.addEventListener('DOMContentLoaded', () => {
   document.querySelectorAll('[data-theme]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const themeId = btn.getAttribute('data-theme');
-      renderer.setTheme(themeId);
-      document.querySelectorAll('[data-theme]').forEach((b) => {
-        b.classList.toggle('active', b.getAttribute('data-theme') === themeId);
-      });
+      applyTheme(themeId, true);
       drawTimelineWaveform();
     });
   });
